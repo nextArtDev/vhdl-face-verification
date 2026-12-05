@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+
+# GHDL
+*.cf
+*.o
+*.ghw
+
+# Editor
+.vscode/
+.DS_Store
