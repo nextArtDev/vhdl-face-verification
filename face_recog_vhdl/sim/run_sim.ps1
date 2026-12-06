@@ -3,11 +3,13 @@
 # GHDL simulation driver for face_recog_vhdl (VHDL-93 subset).
 # Toolchain: GHDL + GTKWave. No Xilinx ISE dependency.
 #
-# PHASE 5: analyzes src/ and tb/, then elaborates and runs three testbenches:
-#   * tb_feature     - verifies hand-computed SAD (80) and LBP codes/histogram
+# PHASE 7: analyzes src/ and tb/, then elaborates and runs four testbenches:
+#   * tb_face_recog  - 10-image classification, results.csv, threshold sweep
 #   * tb_preprocess  - verifies the normalize + binarize stage (4096 ramp bytes)
-#   * tb_face_recog  - verifies the 10-image flow still produces 10 results
+#   * tb_feature     - verifies hand-computed SAD (80) and LBP codes/histogram
+#   * tb_image_reader- verifies the refactored reusable image-reader component
 # Each run must end with "SIM OK", report zero mismatches and write a VCD.
+# The integration VCD is sim/waves/tb.vcd; results go to sim/results.csv.
 #
 # Usage (from VSCode integrated terminal):
 #   powershell -ExecutionPolicy Bypass -File .\sim\run_sim.ps1
@@ -36,15 +38,18 @@ $projRoot  = Split-Path -Parent $scriptDir
 $srcDir    = Join-Path $projRoot  "src"
 $tbDir     = Join-Path $projRoot  "tb"
 $waveDir   = Join-Path $scriptDir "waves"
-$vcdFile   = Join-Path $waveDir   "tb_face_recog.vcd"
+$vcdFile   = Join-Path $waveDir   "tb.vcd"          # Phase 7 required name
 $vcdPre    = Join-Path $waveDir   "tb_preprocess.vcd"
 $vcdFeat   = Join-Path $waveDir   "tb_feature.vcd"
+$vcdReader = Join-Path $waveDir   "tb_image_reader.vcd"
+$resultsCsv = Join-Path $scriptDir "results.csv"
 
 # --- Configuration ------------------------------------------------------------
 $stdOpt    = "--std=93c"          # VHDL-93 with GHDL comments extension
-$tbName    = "tb_face_recog"      # 10-image integration testbench
+$tbName    = "tb_face_recog"      # 10-image integration testbench (Phase 7)
 $tbPreName = "tb_preprocess"      # preprocessing unit testbench
 $tbFeatName = "tb_feature"        # feature extraction unit testbench
+$tbReaderName = "tb_image_reader" # refactored reusable-reader testbench
 
 # Output directory for waveforms.
 New-Item -ItemType Directory -Force -Path $waveDir | Out-Null
@@ -63,7 +68,14 @@ $srcRank = {
 }
 $srcFiles = @(Get-ChildItem -Path $srcDir -Filter "*.vhd" -File -ErrorAction SilentlyContinue |
                Sort-Object $srcRank, Name)
-$tbFiles  = @(Get-ChildItem -Path $tbDir  -Filter "*.vhd" -File -ErrorAction SilentlyContinue | Sort-Object Name)
+# pkg_* first, then the reusable image_reader component, then the testbenches.
+$tbRank = {
+  if   ($_.Name -like "pkg_*")        { 0 }
+  elseif ($_.Name -like "image_reader*") { 1 }
+  else                                { 2 }
+}
+$tbFiles  = @(Get-ChildItem -Path $tbDir  -Filter "*.vhd" -File -ErrorAction SilentlyContinue |
+                Sort-Object $tbRank, Name)
 
 # Start from a clean GHDL library so stale units cannot trigger "obsoleted by"
 # errors when pkg_face is re-analyzed on every run.
@@ -139,6 +151,24 @@ try {
         throw "VCD file is empty: $vcdFile"
     }
 
+    # --- PHASE 7: verify results.csv and the threshold sweep table -------------
+    if ($runText -notmatch "THRESHOLD SWEEP") {
+        throw "GHDL run did not print the threshold sweep table."
+    }
+    if ($runText -notmatch "chosen threshold=150, accuracy=100%") {
+        throw "Selected threshold did not achieve 100% accuracy."
+    }
+    if (-not (Test-Path $resultsCsv -PathType Leaf)) {
+        throw "results.csv was not created: $resultsCsv"
+    }
+    $csvRows = @(Get-Content $resultsCsv | Where-Object { $_.Trim() -ne "" })
+    if ($csvRows.Count -ne 11) {
+        throw "results.csv must contain 1 header + 10 rows, found $($csvRows.Count) lines."
+    }
+    if ($csvRows[0] -ne "image,label,best_id,distance,match") {
+        throw "results.csv header is wrong: $($csvRows[0])"
+    }
+
     # --- PHASE 4: run the preprocessing unit testbench ------------------------
     Write-Host "Elaborating $tbPreName..."
     & ghdl -e $stdOpt $tbPreName
@@ -208,15 +238,40 @@ try {
         throw "VCD file is empty: $vcdFeat"
     }
 
+    # --- PHASE 7: run the refactored reusable-reader testbench ----------------
+    Write-Host "Elaborating $tbReaderName..."
+    & ghdl -e $stdOpt $tbReaderName
+    if ($LASTEXITCODE -ne 0) { throw "GHDL elaboration of $tbReaderName failed." }
+
+    Write-Host "Running $tbReaderName -> $vcdReader"
+    $readerOutput = & ghdl -r $stdOpt $tbReaderName "--vcd=$vcdReader" 2>&1
+    foreach ($line in $readerOutput) { Write-Host $line }
+    $readerText = ($readerOutput | ForEach-Object { $_.ToString() }) -join "`n"
+    if ($readerText -notmatch "SIM OK") {
+        throw "GHDL run of $tbReaderName did not reach 'SIM OK'."
+    }
+    if ($readerText -match "PIXEL MISMATCH|WRONG PIXEL COUNT") {
+        throw "$tbReaderName reported an unexpected error."
+    }
+    $readerCounts = [regex]::Match($readerText, "checked (\d+) pixels, (\d+) mismatches")
+    if (-not $readerCounts.Success -or
+        [int]$readerCounts.Groups[1].Value -ne 40960 -or
+        [int]$readerCounts.Groups[2].Value -ne 0) {
+        throw "Unexpected $tbReaderName totals."
+    }
+
     Write-Host ""
     Write-Host "=== SIMULATION SUMMARY ==="
-    Write-Host "  $tbFeatName : SIM OK, SAD=80, LBP(01111100)=6, 36 windows checked"
-    Write-Host "              VCD: $vcdFeat ($featVcdSize bytes)"
-    Write-Host "  $tbPreName : SIM OK, $preBytes ramp bytes checked, $preMismatches mismatches"
-    Write-Host "              VCD: $vcdPre ($preVcdSize bytes)"
     Write-Host "  $tbName : SIM OK, $results results, $pixels pixels, $mismatches mismatches"
     Write-Host "              VCD: $vcdFile ($vcdSize bytes)"
-    Write-Host "  Open with : gtkwave `"$vcdFile`" or gtkwave `"$vcdPre`" or gtkwave `"$vcdFeat`""
+    Write-Host "              CSV: $resultsCsv (10 rows), threshold=150, accuracy=100%"
+    Write-Host "  $tbPreName : SIM OK, $preBytes ramp bytes checked, $preMismatches mismatches"
+    Write-Host "              VCD: $vcdPre ($preVcdSize bytes)"
+    Write-Host "  $tbFeatName : SIM OK, SAD=80, LBP(01111100)=6, 36 windows checked"
+    Write-Host "              VCD: $vcdFeat ($featVcdSize bytes)"
+    Write-Host "  $tbReaderName : SIM OK, 40960 pixels, 0 mismatches"
+    Write-Host "              VCD: $vcdReader"
+    Write-Host "  Open with : gtkwave `"$vcdFile`""
 
 } finally {
     Pop-Location

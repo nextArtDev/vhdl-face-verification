@@ -10,7 +10,9 @@
 --   EXTRACT    stream the processed image into feature_lbp.vhd and latch its
 --              256-bin LBP histogram
 --   COMPARE    distance_unit.vhd compares that histogram with all 10 reference
---              histograms in template_rom.vhd, giving min distance + best id
+--              histograms in template_rom.vhd.  It reports the globally
+--              nearest reference (best id) and, separately, the distance to
+--              the nearest your_face reference (the verification score).
 --   DECIDE     match_flag <= '1' when min_distance < THRESHOLD else '0'
 --   DONE       publish face_id = best_id and distance_o = min_distance
 --
@@ -21,11 +23,11 @@
 --     pixel_valid pulse, at addresses 0 .. 4095.
 --   * busy deasserts when the flow returns to IDLE; that is the result pulse.
 --
--- THRESHOLD is deliberately named and given an initial value here; Phase 7
--- will tune it with held-out images.  The initial 150 sits above the largest
--- pairwise distance among the three "your_face" captures (98) and below the
--- smallest distance from any "your_face" capture to an "other" reference
--- (260), so it has sensible headroom (gallery images match themselves at 0).
+-- THRESHOLD was fixed in Phase 7 at 150 (generic THRESHOLD_G, default 150).
+-- It lies above the largest distance between two your_face captures (98) and
+-- below the smallest distance from a your_face capture to an other-class
+-- reference (260), so the gallery yields 100% accuracy, 0 false accepts and
+-- 0 false rejects.  See PROJECT_CONTEXT.md decision log #9.
 --
 -- Language target: VHDL-93 subset (compatible with Xilinx ISE 14.7):
 --   explicit sensitivity lists, no process(all), no VHDL-2008-only syntax,
@@ -40,6 +42,12 @@ library work;
 use work.pkg_face.all;
 
 entity face_recog_top is
+  generic (
+    -- Phase 7 selected value.  See PROJECT_CONTEXT.md decision log #9:
+    -- 98 (largest positive-class distance) < 150 < 260 (smallest distance
+    -- from a your_face image to any other-class reference).
+    THRESHOLD_G : natural := 150
+  );
   port (
     clk              : in  std_logic;
     rst_n            : in  std_logic;
@@ -51,13 +59,7 @@ entity face_recog_top is
     busy             : out std_logic;
     match_flag       : out std_logic;
     face_id          : out std_logic_vector(ID_W - 1 downto 0);
-    distance_o       : out std_logic_vector(15 downto 0);
-    debug_hist_o     : out std_logic_vector(LBP_BINS * FEATURE_W - 1 downto 0);  -- TEMP DEBUG
-    debug_code_o     : out std_logic_vector(7 downto 0);                        -- TEMP DEBUG
-    debug_code_valid : out std_logic;                                           -- TEMP DEBUG
-    debug_pix_o      : out std_logic_vector(PIXEL_W - 1 downto 0);                -- TEMP DEBUG
-    debug_addr_o     : out std_logic_vector(11 downto 0);                        -- TEMP DEBUG
-    debug_extract_o  : out std_logic                                             -- TEMP DEBUG
+    distance_o       : out std_logic_vector(15 downto 0)
   );
 end entity face_recog_top;
 
@@ -65,8 +67,8 @@ architecture rtl of face_recog_top is
 
   constant ADDR_W : natural := 12;          -- log2(IMG_PIXELS) = log2(4096)
 
-  -- Phase 7 will tune this.  See the header comment for the initial rationale.
-  constant THRESHOLD : natural := 150;
+  -- Named decision threshold; Phase 7 fixed it at 150 (see decision log #9).
+  constant THRESHOLD : natural := THRESHOLD_G;
 
   type fsm_state_t is
     (IDLE, LOAD_IMG, PREPROCESS, EXTRACT, COMPARE, DECIDE, DONE);
@@ -130,10 +132,6 @@ begin
   match_flag <= match_int;
   face_id    <= face_int;
   distance_o <= dist_int;
-  debug_hist_o <= hist_reg;  -- TEMP DEBUG
-  debug_pix_o  <= pp_dout;   -- TEMP DEBUG
-  debug_addr_o <= pp_rd_addr;-- TEMP DEBUG
-  debug_extract_o <= '1' when state = EXTRACT else '0';  -- TEMP DEBUG
 
   ----------------------------------------------------------------------------
   -- Image buffer (4096 x 8-bit synchronous single-port RAM).
@@ -188,8 +186,8 @@ begin
       pixel_in     => pp_dout,
       done         => lbp_done,
       hist_o       => lbp_hist,
-      code_o       => debug_code_o,
-      code_valid_o => debug_code_valid
+      code_o       => open,
+      code_valid_o => open
     );
 
   ----------------------------------------------------------------------------
@@ -202,13 +200,17 @@ begin
       start          => dist_start,
       hist_i         => hist_reg,
       done           => dist_done,
-      min_distance_o => dist_min,
-      best_id_o      => dist_best
+      min_distance_o => dist_min,       -- nearest your_face ref (verification)
+      best_id_o      => dist_best,      -- globally nearest ref (identification)
+      global_min_o   => open
     );
 
   -- Combinational control strobes.
   pp_rd_addr <= std_logic_vector(to_unsigned(ext_cnt mod IMG_PIXELS, ADDR_W));
-  lbp_start  <= '1' when state = EXTRACT and ext_cnt = 0 else '0';
+  -- Start the LBP extractor in the cycle that observes pp_done.  It then enters
+  -- LOAD on the edge into EXTRACT and samples the preprocessed image starting
+  -- at address 0; starting one cycle later would drop pixel 0 and repeat 4095.
+  lbp_start  <= '1' when state = PREPROCESS and pp_done = '1' else '0';
   dist_start <= '1' when state = COMPARE and dist_started = '0' else '0';
 
   ----------------------------------------------------------------------------
@@ -330,16 +332,16 @@ begin
           if dist_done = '1' then
             dist_int <= dist_min;
             face_int <= dist_best;
-            if unsigned(dist_min) < to_unsigned(THRESHOLD, 16) then
-              match_int <= '1';
-            else
-              match_int <= '0';
-            end if;
           end if;
 
         when DECIDE =>
           busy_int <= '1';
-          -- Result registers were latched in COMPARE on the dist_done edge.
+          -- The decision proper: verify against the named threshold.
+          if unsigned(dist_int) < to_unsigned(THRESHOLD, 16) then
+            match_int <= '1';
+          else
+            match_int <= '0';
+          end if;
 
         when DONE =>
           busy_int <= '0';

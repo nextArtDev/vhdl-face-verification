@@ -1,0 +1,11 @@
+image,label,best_id,distance,match
+img00,your_face,0,0,1
+img01,your_face,1,0,1
+img02,your_face,2,0,1
+img03,other,3,260,0
+img04,other,4,1420,0
+img05,other,5,1362,0
+img06,other,6,3362,0
+img07,other,7,2026,0
+img08,other,8,1590,0
+img09,other,9,284,0
