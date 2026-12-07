@@ -2,7 +2,7 @@
 
 **Status:** Phase 1 — specification and algorithm choice only. **No VHDL has been written.**
 **Toolchain target:** Xilinx ISE 14.7 (XST + ISim), VHDL-93, single clock, synchronous reset.
-**Supersedes:** the 10-image verification goal in `face_recog_vhdl/PROJECT_CONTEXT.md` and the audit findings in `docs/00_audit.md`.
+**Supersedes:** the 10-image verification goal in `face_recog_vhdl/PROJECT_CONTEXT.md` and the audit findings in `docs/00_audit.md`. The old `face_recog_vhdl/` tree was moved unchanged to `legacy/face_recog_vhdl/` in Phase 4; path references in this document still describe its original layout.
 
 ---
 

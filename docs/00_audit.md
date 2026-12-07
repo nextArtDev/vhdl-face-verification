@@ -3,7 +3,7 @@
 **Date:** 2026-12-08
 **Status:** Phase 0 only — no RTL, testbench, script or data file was modified. The only file created is this report.
 **Repo root:** `C:\Users\aria\Desktop\uni-codes\vhdl-face-verification`
-**Subject of the audit:** the existing project tree under `face_recog_vhdl/` (the current "face verification" design).
+**Subject of the audit:** the existing project tree under `face_recog_vhdl/` (the current "face verification" design). As of Phase 4 that tree has been moved unchanged to `legacy/face_recog_vhdl/`; the paths below describe its original location.
 
 ---
 

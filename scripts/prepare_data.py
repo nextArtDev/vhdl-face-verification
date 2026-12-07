@@ -75,8 +75,8 @@ def default_dataset(script_dir: Path) -> Path:
     candidates = [
         root / "att_faces_jpg",
         root / "att_faces_jpgfile",
-        root / "face_recog_vhdl" / "att_faces_jpg",
-        root / "face_recog_vhdl" / "att_faces_jpgfile",
+        root / "legacy" / "face_recog_vhdl" / "att_faces_jpg",
+        root / "legacy" / "face_recog_vhdl" / "att_faces_jpgfile",
         Path.cwd() / "att_faces_jpg",
         Path.cwd() / "att_faces_jpgfile",
     ]
