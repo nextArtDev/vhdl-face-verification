@@ -10,3 +10,21 @@ __pycache__/
 # Editor
 .vscode/
 .DS_Store
+
+# Simulation output / waveform dumps (generated, huge)
+face_recog_vhdl/sim/waves/
+sim/waves/
+*.vcd
+*.vcd.*
+*.fst
+*.dump
+*.log
+
+# Build artifacts
+*.o
+*.cf
+work-obj*.cf
+*.ghw
+*.gkw
+*.wlf
+transcript
