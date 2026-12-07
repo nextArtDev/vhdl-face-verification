@@ -19,6 +19,7 @@ Pipeline
        templates.mem         one hex byte per line, all templates concatenated
        templates_pkg.vhd     VHDL-93 constant array (XST ROM-fallback package)
        test_images/*.txt     one 256-hex-line file per held-out test image
+       training_images/*.txt one 256-hex-line file per stored training image
        expected_labels.csv   file -> person_id (1..40)
   5. Run the golden model by reading the written files back from disk, and
      print accuracy for the selected mode plus a cross-check of the other mode.
@@ -348,6 +349,27 @@ def write_test_images(
     return written
 
 
+def write_training_images(
+    directory: Path,
+    faces: Dict[int, Dict[int, np.ndarray]],
+    persons: Sequence[int],
+    k: int,
+) -> List[Tuple[str, int, np.ndarray]]:
+    """Stored images 1..K, used by the regression TB for the distance-0 check."""
+    directory.mkdir(parents=True, exist_ok=True)
+    written: List[Tuple[str, int, np.ndarray]] = []
+    for person in persons:
+        for number in range(1, k + 1):
+            name = f"s{person:02d}_img{number:02d}.txt"
+            pixels = faces[person][number]
+            (directory / name).write_text(
+                "\n".join(f"{int(value):02X}" for value in pixels) + "\n",
+                encoding="ascii",
+            )
+            written.append((name, person, pixels))
+    return written
+
+
 def write_labels(path: Path, written: Sequence[Tuple[str, int, np.ndarray]]) -> None:
     with path.open("w", encoding="ascii", newline="\n") as handle:
         writer = csv.writer(handle)
@@ -385,6 +407,10 @@ def print_sizes(data_dir: Path, test_dir: Path) -> None:
     print(f"  {labels.relative_to(data_dir.parent)}: {labels.stat().st_size:,} bytes")
     print(f"  {test_dir.relative_to(data_dir.parent)}/: {len(files)} files, "
           f"{sum(p.stat().st_size for p in files):,} bytes")
+    train_dir = data_dir / "training_images"
+    train_files = sorted(train_dir.glob("*.txt"))
+    print(f"  {train_dir.relative_to(data_dir.parent)}/: {len(train_files)} files, "
+          f"{sum(p.stat().st_size for p in train_files):,} bytes")
     print(f"  one test image: {len(files[0].read_text(encoding='ascii').split()) if files else 0} hex values")
 
 
@@ -432,6 +458,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     write_vhdl_package(out_dir / "templates_pkg.vhd", templates, persons, args.K,
                        args.mode, args.size)
     written = write_test_images(test_dir, faces, persons, args.K)
+    write_training_images(out_dir / "training_images", faces, persons, args.K)
     write_labels(out_dir / "expected_labels.csv", written)
 
     pixels = args.size * args.size
