@@ -28,3 +28,11 @@ work-obj*.cf
 *.gkw
 *.wlf
 transcript
+
+# ISE / ISim and local simulation work directories
+scripts/ghdl_work/
+scripts/isim_work/
+isim.exe
+sim.exe
+*.wdb
+*.xreport
