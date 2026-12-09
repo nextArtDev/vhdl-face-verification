@@ -1,0 +1,27 @@
+# face_id.ucf -- placeholder constraints for the Spartan-6 identification core.
+#
+# CLOCK: default 50 MHz. To change the frequency, edit BOTH the PERIOD value
+# below and the comment (period_ns = 1000 / frequency_MHz).
+#   50 MHz -> 20 ns      100 MHz -> 10 ns
+TIMESPEC "TS_clk" = PERIOD "clk" 20 ns HIGH 50%;
+
+# ---------------------------------------------------------------------------
+# Pin locations are PLACEHOLDERS ("Pxx"). Replace them with the real package
+# pins for your board before running NGDBuild/MAP/PAR. XST ignores this file;
+# the timing/IO constraints take effect in the implementation tools.
+# ---------------------------------------------------------------------------
+NET "clk"        LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "rst"        LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "start"      LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "done"       LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+
+NET "person_id<0>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "person_id<1>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "person_id<2>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "person_id<3>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "person_id<4>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "person_id<5>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+
+# The pixel stream (pixel_i[7:0], pixel_valid) is intentionally left
+# unconstrained: in the lab it comes from a PC/serial test harness, not a
+# board connector. Add NET statements here if you wire it to real pins.

@@ -65,7 +65,7 @@ architecture rtl of face_id_fsm is
 
   signal state       : fsm_state_t := IDLE;
   signal next_state  : fsm_state_t := IDLE;
-  signal load_count  : integer range 0 to IMG_PIXELS := 0;
+  signal load_count  : integer range 0 to IMG_PIXELS - 1 := 0;
   signal pixel_idx   : integer range 0 to IMG_PIXELS - 1 := 0;
   signal template_idx: integer range 0 to TEMPLATES_N - 1 := 0;
   signal cmp_valid   : std_logic := '0';   -- 0 on the first COMPARE edge
