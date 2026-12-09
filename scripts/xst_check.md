@@ -113,4 +113,37 @@ The installed ISE tree has `xst.exe`, `xtclsh.exe` and `fuse.exe`, but no
 `isim.exe` was found under `J:\ISE\iseinstall\14.7\ISE_DS\ISE`. The
 `scripts/run_sim_isim.bat` driver is therefore untested; install the ISim
 component or use `scripts/run_sim_ghdl.bat`, which was run successfully with
-all six testbenches reaching `SIM OK`.
+all eleven testbenches reaching `SIM OK`.
+
+## 7. Phase 7 addendum — demo variant and final re-run
+
+`scripts/create_ise_project.tcl` gained a fifth argument, `variant`. `core`
+(the default) is unchanged; `demo` builds `ise/face_id_demo.xise` with top
+`uart_face_id_top`, `ise/uart_face_id.ucf` and all 12 RTL files:
+
+```powershell
+& 'J:\ISE\iseinstall\14.7\ISE_DS\ISE\bin\nt\xtclsh.exe' scripts/create_ise_project.tcl . xc6slx9 tqg144 -2 demo
+```
+
+Both variants were regenerated and re-synthesised with the standalone XST
+command from §2 (only the source list and `-top` differ):
+
+| Run | Errors | Warnings | Registers | LUTs | BRAMs | Min period |
+|---|---:|---:|---:|---:|---:|---:|
+| Core `face_id_top` (after reset fix) | 0 | 0 | 62 | 140 | 26 | 9.124 ns / 109.598 MHz |
+| Demo `uart_face_id_top` | 0 | 2 | 139 | 254 | 26 | 9.124 ns / 109.598 MHz |
+
+The two demo warnings are `Xst:1293` and `Xst:1896` on `u_tx/shift_reg(7,6)`:
+every transmitted reply byte is ASCII (`'0'..'9'`, LF), so those two register
+bits are constant zero and are trimmed. They are harmless; general-purpose
+8-bit UART TX behaviour is still covered by `tb_uart_tx.vhd`.
+
+`face_id_fsm.vhd` was changed from an asynchronous to a truly synchronous
+reset to match the project rule and the documentation. XST now reports
+`Reset type: synchronous` for that FSM, and the core resource/timing figures
+above are unchanged.
+
+Final GHDL pass: all 11 testbenches (6 core + 5 serial) reached `SIM OK`; the
+regression still reports 192/200 = 96% and an exact match with the Python golden
+model. `ise/uart_face_id.ucf` uses the same `Pxx` pin placeholders as the core
+UCF, so NGDBuild/MAP/PAR still require real board pins.

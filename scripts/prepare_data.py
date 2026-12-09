@@ -36,6 +36,10 @@ Usage
   python scripts/prepare_data.py --K 5 --size 16 --mode exemplar
   python scripts/prepare_data.py --mode mean --dataset path/to/att_faces_jpg
 
+With the default output directory the generated VHDL package is also copied to
+rtl/templates_pkg.vhd so the RTL always compiles the templates just written;
+pass --no-rtl-copy to leave the RTL package untouched.
+
 Phase-1 golden numbers to reproduce (SIZE=16, K=5):
   exemplar mode: 96.00% (192/200)      mean mode: 85.50% (171/200)
 """
@@ -432,6 +436,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="training images per person, 1..9 (default: 5)")
     parser.add_argument("--mode", choices=("exemplar", "mean"), default="exemplar",
                         help="template storage mode (default: exemplar)")
+    parser.add_argument("--no-rtl-copy", action="store_true",
+                        help="do not copy the generated package to rtl/ "
+                             "(default: keep rtl/templates_pkg.vhd in sync)")
     args = parser.parse_args(argv)
 
     if args.size < 1:
@@ -455,8 +462,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     write_templates_mem(out_dir / "templates.mem", templates)
-    write_vhdl_package(out_dir / "templates_pkg.vhd", templates, persons, args.K,
-                       args.mode, args.size)
+    pkg_path = out_dir / "templates_pkg.vhd"
+    write_vhdl_package(pkg_path, templates, persons, args.K, args.mode, args.size)
+    # The RTL compiles rtl/templates_pkg.vhd, so keep it in sync with data/.
+    # Only for the default output directory: a custom --out-dir is an experiment.
+    default_out = script_dir.parent / "data"
+    if not args.no_rtl_copy and out_dir.resolve() == default_out.resolve():
+        rtl_pkg = script_dir.parent / "rtl" / "templates_pkg.vhd"
+        rtl_pkg.parent.mkdir(parents=True, exist_ok=True)
+        rtl_pkg.write_text(pkg_path.read_text(encoding="ascii"), encoding="ascii")
+        print(f"  synced RTL package: {rtl_pkg.relative_to(script_dir.parent)}")
     written = write_test_images(test_dir, faces, persons, args.K)
     write_training_images(out_dir / "training_images", faces, persons, args.K)
     write_labels(out_dir / "expected_labels.csv", written)

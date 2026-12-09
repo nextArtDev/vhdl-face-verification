@@ -19,8 +19,8 @@ set WORK=%ROOT%\scripts\isim_work
 if exist "%WORK%" rmdir /s /q "%WORK%"
 mkdir "%WORK%" || goto fail
 
-set RTL=rtl\templates_pkg.vhd rtl\template_rom.vhd rtl\abs_diff.vhd rtl\sad_accumulator.vhd rtl\min_tracker.vhd rtl\face_id_fsm.vhd rtl\face_id_top.vhd
-set TBS=tb_abs_diff tb_sad_accumulator tb_min_tracker tb_template_rom tb_face_id_top_tb face_id_regression_tb
+set RTL=rtl\templates_pkg.vhd rtl\template_rom.vhd rtl\abs_diff.vhd rtl\sad_accumulator.vhd rtl\min_tracker.vhd rtl\face_id_fsm.vhd rtl\face_id_top.vhd rtl\seg7.vhd rtl\person_display.vhd rtl\uart_rx.vhd rtl\uart_tx.vhd rtl\uart_face_id_top.vhd
+set TBS=tb_abs_diff tb_sad_accumulator tb_min_tracker tb_template_rom tb_face_id_top_tb face_id_regression_tb tb_uart_rx tb_uart_tx tb_seg7 tb_person_display tb_uart_face_id_top
 
 echo === ISim fuse + isim (VHDL-93) ===
 for %%T in (%TBS%) do (
@@ -44,7 +44,7 @@ for %%T in (%TBS%) do (
 )
 
 echo === SIMULATION SUMMARY ===
-echo   All 6 testbenches reached SIM OK in ISim.
+echo   All 11 testbenches reached SIM OK in ISim.
 echo   Logs: %WORK%\*.log
 exit /b 0
 

@@ -1,0 +1,44 @@
+# uart_face_id.ucf -- placeholder constraints for the optional UART demo.
+# Top level: uart_face_id_top (project face_id_demo.xise).
+#
+# CLOCK: default 50 MHz. To change the frequency, edit BOTH the PERIOD value
+# below and CLK_HZ_G in rtl/uart_face_id_top.vhd (and in the testbench if it
+# is re-run). The UART BAUD_G generic defaults to 115200.
+TIMESPEC "TS_clk" = PERIOD "clk" 20 ns HIGH 50%;
+
+# ---------------------------------------------------------------------------
+# Pin locations are PLACEHOLDERS ("Pxx"). Replace them with the real package
+# pins for your board before running NGDBuild/MAP/PAR. XST ignores this file;
+# the timing/IO constraints take effect in the implementation tools.
+# ---------------------------------------------------------------------------
+NET "clk"        LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "rst"        LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "rx_i"       LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "tx_o"       LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "busy_o"     LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+
+# Six LEDs: the person ID in binary (1..40, 0 while idle).
+NET "led_o<0>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "led_o<1>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "led_o<2>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "led_o<3>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "led_o<4>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "led_o<5>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+
+# Two 7-segment displays: tens / ones, segments (a,b,c,d,e,f,g), active HIGH.
+# For a common-anode display, invert all seven outputs at the board wiring.
+NET "seg_tens_o<0>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_tens_o<1>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_tens_o<2>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_tens_o<3>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_tens_o<4>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_tens_o<5>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_tens_o<6>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+
+NET "seg_ones_o<0>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_ones_o<1>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_ones_o<2>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_ones_o<3>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_ones_o<4>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_ones_o<5>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;
+NET "seg_ones_o<6>" LOC = "Pxx" | IOSTANDARD = LVCMOS33;

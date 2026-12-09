@@ -130,56 +130,58 @@ begin
     end case;
   end process p_next;
 
-  p_seq : process(clk, rst)
+  p_seq : process(clk)
   begin
-    if rst = '1' then
-      state        <= IDLE;
-      load_count   <= 0;
-      pixel_idx    <= 0;
-      template_idx <= 0;
-      cmp_valid    <= '0';
-    elsif rising_edge(clk) then
-      state <= next_state;
+    if rising_edge(clk) then
+      if rst = '1' then
+        state        <= IDLE;
+        load_count   <= 0;
+        pixel_idx    <= 0;
+        template_idx <= 0;
+        cmp_valid    <= '0';
+      else
+        state <= next_state;
 
-      case state is
-        when IDLE =>
-          load_count  <= 0;
-          cmp_valid   <= '0';
+        case state is
+          when IDLE =>
+            load_count  <= 0;
+            cmp_valid   <= '0';
 
-        when LOAD_QUERY =>
-          if pixel_valid = '1' then
-            if load_count < IMG_PIXELS - 1 then
-              load_count <= load_count + 1;
+          when LOAD_QUERY =>
+            if pixel_valid = '1' then
+              if load_count < IMG_PIXELS - 1 then
+                load_count <= load_count + 1;
+              end if;
             end if;
-          end if;
-          if next_state = COMPARE then
-            pixel_idx    <= 0;
-            template_idx <= 0;
-            cmp_valid    <= '0';
-          end if;
+            if next_state = COMPARE then
+              pixel_idx    <= 0;
+              template_idx <= 0;
+              cmp_valid    <= '0';
+            end if;
 
-        when COMPARE =>
-          cmp_valid <= '1';            -- data captured at this edge is usable next
-          if pixel_idx < IMG_PIXELS - 1 then
-            pixel_idx <= pixel_idx + 1;
-          end if;
+          when COMPARE =>
+            cmp_valid <= '1';          -- data captured at this edge is usable next
+            if pixel_idx < IMG_PIXELS - 1 then
+              pixel_idx <= pixel_idx + 1;
+            end if;
 
-        when CMP_LAST =>
-          cmp_valid <= '0';
+          when CMP_LAST =>
+            cmp_valid <= '0';
 
-        when UPDATE_MIN =>
-          pixel_idx <= 0;
-          cmp_valid <= '0';
-          if template_idx < TEMPLATES_N - 1 then
-            template_idx <= template_idx + 1;
-          end if;
+          when UPDATE_MIN =>
+            pixel_idx <= 0;
+            cmp_valid <= '0';
+            if template_idx < TEMPLATES_N - 1 then
+              template_idx <= template_idx + 1;
+            end if;
 
-        when DONE =>
-          null;
+          when DONE =>
+            null;
 
-        when others =>
-          state <= IDLE;
-      end case;
+          when others =>
+            state <= IDLE;
+        end case;
+      end if;
     end if;
   end process p_seq;
 
