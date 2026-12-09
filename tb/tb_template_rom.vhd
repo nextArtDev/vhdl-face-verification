@@ -36,6 +36,31 @@ architecture sim of tb_template_rom is
   signal addr   : std_logic_vector(ADDR_W - 1 downto 0) := (others => '0');
   signal dout   : std_logic_vector(PIXEL_W - 1 downto 0);
 
+  -- ISE/ISim starts in the project's ise/ folder, GHDL in the repo root.
+  -- Accept either by probing "name", "../name" and "../../name".
+  impure function resolved_path(name : string) return string is
+    file probe : text;
+    variable status : file_open_status;
+  begin
+    file_open(status, probe, name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return name;
+    end if;
+    file_open(status, probe, "../" & name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return "../" & name;
+    end if;
+    file_open(status, probe, "../../" & name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return "../../" & name;
+    end if;
+    assert false report "tb_template_rom: cannot open " & name severity failure;
+    return name;
+  end function resolved_path;
+
   function hex_byte(s : string) return integer is
     function nibble(c : character) return integer is
     begin
@@ -99,7 +124,7 @@ begin
     end if;
     rst <= '0';
 
-    file_open(f, MEM_FILE, read_mode);
+    file_open(f, resolved_path(MEM_FILE), read_mode);
     for i in 0 to MEM_DEPTH - 1 loop
       exit when endfile(f);
       readline(f, ln);

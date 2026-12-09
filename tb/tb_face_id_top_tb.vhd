@@ -78,6 +78,29 @@ architecture sim of tb_face_id_top_tb is
     return value;
   end function parse_dec;
 
+  impure function resolved_path(name : string) return string is
+    file probe : text;
+    variable status : file_open_status;
+  begin
+    file_open(status, probe, name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return name;
+    end if;
+    file_open(status, probe, "../" & name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return "../" & name;
+    end if;
+    file_open(status, probe, "../../" & name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return "../../" & name;
+    end if;
+    assert false report "tb_face_id_top_tb: cannot open " & name severity failure;
+    return name;
+  end function resolved_path;
+
   impure function expected_person_of(labels_path : string; base : string) return natural is
     file f      : text;
     variable ln : line;
@@ -90,7 +113,7 @@ architecture sim of tb_face_id_top_tb is
       target(i - base'left + 1) := base(i);
     end loop;
 
-    file_open(f, labels_path, read_mode);
+    file_open(f, resolved_path(labels_path), read_mode);
     readline(f, ln);                 -- skip the "file,person_id" header
     while not endfile(f) loop
       readline(f, ln);
@@ -160,7 +183,7 @@ begin
            " template->person mappings" severity note;
 
     -- 2) Read the one test image (held-out capture).
-    file_open(f_image, TEST_IMAGE, read_mode);
+    file_open(f_image, resolved_path(TEST_IMAGE), read_mode);
     for i in 0 to IMG_PIXELS - 1 loop
       readline(f_image, ln);
       read(ln, hs);
@@ -171,7 +194,7 @@ begin
     expected_person := expected_person_of(LABEL_FILE, basename(TEST_IMAGE));
 
     -- 3) Independent golden SAD over all templates in templates.mem.
-    file_open(f_tpl, TEMPLATE_FILE, read_mode);
+    file_open(f_tpl, resolved_path(TEMPLATE_FILE), read_mode);
     for t in 0 to TEMPLATES_N - 1 loop
       distance := 0;
       for p in 0 to IMG_PIXELS - 1 loop

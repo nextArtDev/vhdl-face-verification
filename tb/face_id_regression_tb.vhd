@@ -112,6 +112,29 @@ architecture sim of face_id_regression_tb is
     return value;
   end function parse_dec;
 
+  impure function resolved_path(name : string) return string is
+    file probe : text;
+    variable status : file_open_status;
+  begin
+    file_open(status, probe, name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return name;
+    end if;
+    file_open(status, probe, "../" & name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return "../" & name;
+    end if;
+    file_open(status, probe, "../../" & name, read_mode);
+    if status = open_ok then
+      file_close(probe);
+      return "../../" & name;
+    end if;
+    assert false report "face_id_regression_tb: cannot open " & name severity failure;
+    return name;
+  end function resolved_path;
+
   impure function load_labels(fname : string) return label_array_t is
     file f      : text;
     variable ln : line;
@@ -124,7 +147,7 @@ architecture sim of face_id_regression_tb is
       res(i).name := (others => ' ');
       res(i).person := 0;
     end loop;
-    file_open(f, fname, read_mode);
+    file_open(f, resolved_path(fname), read_mode);
     readline(f, ln);                         -- skip "file,person_id" header
     while not endfile(f) and n < TEST_N loop
       readline(f, ln);
@@ -269,7 +292,7 @@ begin
       variable hs : string(1 to 2);
       variable query : int_array_t;
     begin
-      file_open(fi, path, read_mode);
+      file_open(fi, resolved_path(path), read_mode);
       for i in 0 to IMG_PIXELS - 1 loop
         readline(fi, ln);
         read(ln, hs);
