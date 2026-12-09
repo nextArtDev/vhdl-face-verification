@@ -36,3 +36,16 @@ isim.exe
 sim.exe
 *.wdb
 *.xreport
+
+# XST / ISE generated files (project .xise/.gise/.ucf are kept)
+_xmsgs/
+xst/
+*.xst
+*.srp
+*.prj
+*.ngc
+*.lso
+*.ncf
+*.pcf
+*.bld
+ise/face_id_xdb/
